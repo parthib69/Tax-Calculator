@@ -1,0 +1,261 @@
+import React, { useState, useEffect } from 'react';
+import { Plus, Trash2, Image as ImageIcon, RefreshCcw, Save } from 'lucide-react';
+
+export default function App() {
+  const [items, setItems] = useState([
+    { id: 1, name: 'Product A', quantity: 1, rate: 100 },
+  ]);
+  const [bgImage, setBgImage] = useState(null);
+
+  // Constants for tax rates
+  const CGST_RATE = 2.5;
+  const SGST_RATE = 2.5;
+
+  // -- Event Handlers --
+
+  const handleAddItem = () => {
+    const newItem = {
+      id: Date.now(),
+      name: '',
+      quantity: 0,
+      rate: 0,
+    };
+    setItems([...items, newItem]);
+  };
+
+  const handleRemoveItem = (id) => {
+    if (items.length === 1) return; // Prevent deleting the last row
+    setItems(items.filter((item) => item.id !== id));
+  };
+
+  const handleInputChange = (id, field, value) => {
+    setItems(
+      items.map((item) =>
+        item.id === id ? { ...item, [field]: value } : item
+      )
+    );
+  };
+
+  const handleImageUpload = (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setBgImage(reader.result);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // -- Calculations --
+
+  const calculateRowTotal = (qty, rate) => {
+    return (parseFloat(qty) || 0) * (parseFloat(rate) || 0);
+  };
+
+  const subtotal = items.reduce((sum, item) => {
+    return sum + calculateRowTotal(item.quantity, item.rate);
+  }, 0);
+
+  const cgstAmount = (subtotal * CGST_RATE) / 100;
+  const sgstAmount = (subtotal * SGST_RATE) / 100;
+  const grossTotal = subtotal + cgstAmount + sgstAmount;
+
+  // -- Format Currency --
+  const formatCurrency = (num) => {
+    return new Intl.NumberFormat('en-IN', {
+      style: 'currency',
+      currency: 'INR',
+    }).format(num);
+  };
+
+  return (
+    <div className="min-h-screen w-full relative overflow-x-hidden font-sans text-slate-800 transition-all duration-500">
+      
+      {/* Dynamic Background Layer */}
+      <div 
+        className="absolute inset-0 z-0 bg-cover bg-center bg-no-repeat transition-all duration-700"
+        style={{
+          backgroundImage: bgImage ? `url(${bgImage})` : 'none',
+          backgroundColor: bgImage ? 'transparent' : '#f0f4f8' // Fallback color
+        }}
+      >
+        {/* Overlay to ensure readability if image is bright */}
+        <div className={`absolute inset-0 ${bgImage ? 'bg-black/40 backdrop-blur-sm' : 'bg-gradient-to-br from-blue-50 to-indigo-100'}`}></div>
+      </div>
+
+      {/* Main Content Container */}
+      <div className="relative z-10 container mx-auto px-4 py-8 min-h-screen flex flex-col items-center justify-center">
+        
+        {/* Header & Controls */}
+        <div className="w-full max-w-4xl flex justify-between items-center mb-6 text-white">
+          <h1 className="text-3xl font-bold tracking-tight drop-shadow-md">
+            Product Calculator
+          </h1>
+          
+          <div className="flex gap-2">
+            <label className="cursor-pointer flex items-center gap-2 bg-white/20 hover:bg-white/30 backdrop-blur-md px-4 py-2 rounded-lg transition-all border border-white/30 shadow-lg text-sm font-medium">
+              <ImageIcon size={18} />
+              <span>{bgImage ? 'Change Bg' : 'Set Background'}</span>
+              <input 
+                type="file" 
+                accept="image/*" 
+                className="hidden" 
+                onChange={handleImageUpload}
+              />
+            </label>
+          </div>
+        </div>
+
+        {/* Calculator Card (Glassmorphism) */}
+        <div className="w-full max-w-4xl bg-white/80 backdrop-blur-xl border border-white/50 rounded-2xl shadow-2xl overflow-hidden flex flex-col md:flex-row">
+          
+          {/* Left Side: Product List */}
+          <div className="flex-1 p-6 overflow-y-auto max-h-[60vh] md:max-h-none">
+            <div className="flex justify-between items-center mb-4 border-b border-gray-200 pb-2">
+              <h2 className="text-lg font-semibold text-gray-700">Items</h2>
+              <button 
+                onClick={handleAddItem}
+                className="flex items-center gap-1 text-sm bg-blue-600 hover:bg-blue-700 text-white px-3 py-1.5 rounded-md transition-colors shadow-sm"
+              >
+                <Plus size={16} /> Add Product
+              </button>
+            </div>
+
+            <div className="space-y-3">
+              {/* Header Row (Hidden on mobile, visible on desktop) */}
+              <div className="hidden md:grid grid-cols-12 gap-3 text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 px-2">
+                <div className="col-span-5">Product Name</div>
+                <div className="col-span-2 text-right">Qty</div>
+                <div className="col-span-2 text-right">Rate</div>
+                <div className="col-span-2 text-right">Total</div>
+                <div className="col-span-1"></div>
+              </div>
+
+              {/* Input Rows */}
+              {items.map((item, index) => (
+                <div 
+                  key={item.id} 
+                  className="group bg-white/50 hover:bg-white p-3 rounded-lg border border-transparent hover:border-blue-200 transition-all duration-200 shadow-sm md:grid md:grid-cols-12 md:gap-3 md:items-center flex flex-col gap-2 relative"
+                >
+                  {/* Product Name */}
+                  <div className="md:col-span-5">
+                    <label className="text-xs text-gray-400 md:hidden">Product Name</label>
+                    <input
+                      type="text"
+                      placeholder="Item name..."
+                      value={item.name}
+                      onChange={(e) => handleInputChange(item.id, 'name', e.target.value)}
+                      className="w-full bg-transparent border-b border-gray-300 focus:border-blue-500 focus:outline-none px-1 py-1 text-gray-800 placeholder-gray-400"
+                    />
+                  </div>
+
+                  {/* Quantity */}
+                  <div className="md:col-span-2">
+                    <label className="text-xs text-gray-400 md:hidden">Quantity</label>
+                    <input
+                      type="number"
+                      placeholder="0"
+                      min="0"
+                      value={item.quantity}
+                      onChange={(e) => handleInputChange(item.id, 'quantity', e.target.value)}
+                      className="w-full text-right bg-transparent border-b border-gray-300 focus:border-blue-500 focus:outline-none px-1 py-1 font-mono text-gray-800"
+                    />
+                  </div>
+
+                  {/* Rate */}
+                  <div className="md:col-span-2">
+                    <label className="text-xs text-gray-400 md:hidden">Rate</label>
+                    <input
+                      type="number"
+                      placeholder="0.00"
+                      min="0"
+                      value={item.rate}
+                      onChange={(e) => handleInputChange(item.id, 'rate', e.target.value)}
+                      className="w-full text-right bg-transparent border-b border-gray-300 focus:border-blue-500 focus:outline-none px-1 py-1 font-mono text-gray-800"
+                    />
+                  </div>
+
+                  {/* Line Total (Calculated) */}
+                  <div className="md:col-span-2 text-right font-medium text-gray-700 font-mono">
+                    <span className="md:hidden text-xs text-gray-400 mr-2">Total:</span>
+                    {formatCurrency(calculateRowTotal(item.quantity, item.rate))}
+                  </div>
+
+                  {/* Delete Button */}
+                  <div className="md:col-span-1 text-center md:text-right absolute top-2 right-2 md:static">
+                    <button
+                      onClick={() => handleRemoveItem(item.id)}
+                      className="text-gray-300 hover:text-red-500 transition-colors p-1"
+                      title="Remove Item"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            
+            {items.length === 0 && (
+              <div className="text-center py-10 text-gray-400 italic">
+                No items added. Click "Add Product" to start.
+              </div>
+            )}
+          </div>
+
+          {/* Right Side: Summary Panel */}
+          <div className="w-full md:w-80 bg-gray-50/80 backdrop-blur-md border-l border-white/50 p-6 flex flex-col justify-between">
+            <div>
+              <h2 className="text-lg font-semibold text-gray-800 mb-6 flex items-center gap-2">
+                <RefreshCcw size={18} className="text-blue-500" />
+                Summary
+              </h2>
+
+              <div className="space-y-4">
+                <div className="flex justify-between items-center text-gray-600">
+                  <span>Subtotal</span>
+                  <span className="font-mono font-medium">{formatCurrency(subtotal)}</span>
+                </div>
+
+                <div className="h-px bg-gray-200 my-2"></div>
+
+                <div className="flex justify-between items-center text-sm text-gray-600">
+                  <span>CGST ({CGST_RATE}%)</span>
+                  <span className="font-mono text-red-500">+{formatCurrency(cgstAmount)}</span>
+                </div>
+
+                <div className="flex justify-between items-center text-sm text-gray-600">
+                  <span>SGST ({SGST_RATE}%)</span>
+                  <span className="font-mono text-red-500">+{formatCurrency(sgstAmount)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-8 pt-6 border-t border-gray-200">
+              <div className="flex justify-between items-end mb-2">
+                <span className="text-gray-500 font-semibold uppercase tracking-wider text-xs">Gross Total</span>
+                <span className="text-2xl font-bold text-gray-900 font-mono leading-none">
+                  {formatCurrency(grossTotal)}
+                </span>
+              </div>
+              <p className="text-xs text-gray-400 text-right">
+                Includes all applicable taxes
+              </p>
+              
+              <button 
+                className="w-full mt-6 bg-slate-800 hover:bg-slate-900 text-white font-medium py-3 rounded-lg shadow-lg transition-transform active:scale-95 flex items-center justify-center gap-2"
+                onClick={() => window.print()}
+              >
+                <Save size={18} /> Print Invoice
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="mt-4 text-white/60 text-xs">
+           Tax Breakdown: CGST @ 2.5% + SGST @ 2.5%
+        </div>
+      </div>
+    </div>
+  );
+}
